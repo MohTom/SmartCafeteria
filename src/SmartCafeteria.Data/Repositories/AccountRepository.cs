@@ -79,18 +79,29 @@ public class AccountRepository : IAccountService
 
     public async Task<AccountingSummary> GetSummaryAsync(DateTime start, DateTime end)
     {
-        var orders = await _orderService.GetOrdersByDateRangeAsync(start, end);
-        var validOrders = orders.Where(o => o.Status != OrderStatus.Cancelled).ToList();
+        decimal incomeFromOrders;
+        int orderCount;
+        if (_orderService is IOrderAggregateReader aggregateReader)
+        {
+            (incomeFromOrders, orderCount) = await aggregateReader.GetOrderSummaryAsync(start, end);
+        }
+        else
+        {
+            var validOrders = (await _orderService.GetOrdersByDateRangeAsync(start, end))
+                .Where(o => o.Status != OrderStatus.Cancelled).ToList();
+            incomeFromOrders = validOrders.Sum(o => o.Total);
+            orderCount = validOrders.Count;
+        }
 
         var entries = await GetEntriesByDateRangeAsync(start, end);
         var entriesList = entries.ToList();
 
         return new AccountingSummary
         {
-            IncomeFromOrders = validOrders.Sum(o => o.Total),
+            IncomeFromOrders = incomeFromOrders,
             OtherIncome = entriesList.Where(e => e.Type == AccountEntryType.Income).Sum(e => e.Amount),
             TotalExpenses = entriesList.Where(e => e.Type == AccountEntryType.Expense).Sum(e => e.Amount),
-            OrderCount = validOrders.Count
+            OrderCount = orderCount
         };
     }
 }

@@ -229,7 +229,11 @@ public partial class App : Application
         {
             var remoteAccess = ServiceProvider?.GetService<IRemoteAccessCoordinator>();
             if (remoteAccess is not null)
-                Task.Run(() => remoteAccess.StopAsync()).GetAwaiter().GetResult();
+            {
+                var stopTask = Task.Run(() => remoteAccess.StopAsync());
+                if (!stopTask.Wait(TimeSpan.FromSeconds(2)))
+                    System.Diagnostics.Trace.TraceWarning("Remote access stop timed out after 2 seconds.");
+            }
         }
         catch (Exception ex)
         {

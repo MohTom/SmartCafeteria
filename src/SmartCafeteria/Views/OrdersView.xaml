@@ -28,8 +28,15 @@
         </Border>
 
         <!-- Orders List -->
-        <ScrollViewer Grid.Row="2">
-            <ItemsControl ItemsSource="{Binding Orders}">
+        <ScrollViewer Grid.Row="2" CanContentScroll="True">
+            <ItemsControl ItemsSource="{Binding Orders}"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Style="{StaticResource CardBorder}" Margin="0,0,0,8">

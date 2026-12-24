@@ -64,10 +64,12 @@ public class DbContext
 
     public async Task<SqliteConnection> GetConnectionAsync()
     {
-        var connection = new SqliteConnection(_connectionString);
+        var connection = QueryInstrumentation.Current is { } queryLog
+            ? new InstrumentedSqliteConnection(_connectionString, queryLog)
+            : new SqliteConnection(_connectionString);
         await connection.OpenAsync();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = "PRAGMA foreign_keys = ON;";
+        cmd.CommandText = "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA cache_size = -64000; PRAGMA temp_store = MEMORY;";
         await cmd.ExecuteNonQueryAsync();
         return connection;
     }

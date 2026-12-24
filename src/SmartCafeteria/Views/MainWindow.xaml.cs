@@ -12,6 +12,8 @@ namespace SmartCafeteria.Views;
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _licenseTimer;
+    private DependencyPropertyDescriptor? _contentHostDescriptor;
+    private EventHandler? _contentHostChangedHandler;
     private bool _licenseLockOpen;
 
     public MainWindow(MainViewModel viewModel)
@@ -21,16 +23,17 @@ public partial class MainWindow : Window
         Loaded += OnLoaded;
         _licenseTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
         _licenseTimer.Tick += OnLicenseTimerTick;
-        Closed += (_, _) => _licenseTimer.Stop();
+        Closed += OnClosed;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
 
-        DependencyPropertyDescriptor
-            .FromProperty(ContentControl.ContentProperty, typeof(ContentControl))
-            .AddValueChanged(ContentHost, (_, _) => PlayContentEnter());
+        _contentHostDescriptor = DependencyPropertyDescriptor
+            .FromProperty(ContentControl.ContentProperty, typeof(ContentControl));
+        _contentHostChangedHandler = (_, _) => PlayContentEnter();
+        _contentHostDescriptor.AddValueChanged(ContentHost, _contentHostChangedHandler);
 
         PlayContentEnter();
 
@@ -70,6 +73,14 @@ public partial class MainWindow : Window
         {
             _licenseLockOpen = false;
         }
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        _licenseTimer.Stop();
+        _licenseTimer.Tick -= OnLicenseTimerTick;
+        if (_contentHostDescriptor is not null && _contentHostChangedHandler is not null)
+            _contentHostDescriptor.RemoveValueChanged(ContentHost, _contentHostChangedHandler);
     }
 
     /// <summary>

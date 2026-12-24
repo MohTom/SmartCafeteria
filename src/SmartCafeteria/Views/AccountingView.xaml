@@ -85,8 +85,15 @@
             <Border Grid.Column="0" Style="{StaticResource CardBorder}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="سجل القيود المالية" Style="{StaticResource SectionTitle}"/>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding Ledger}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                        <ItemsControl ItemsSource="{Binding Ledger}"
+                                      VirtualizingPanel.IsVirtualizing="True"
+                                      VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Padding="10" Margin="0,0,0,8" Background="#F8FAF9" CornerRadius="10">
@@ -138,8 +145,15 @@
                         <Button DockPanel.Dock="Right" Content="+ إضافة مصروف" Style="{StaticResource PrimaryButton}"
                                 Padding="16,10" Command="{Binding OpenExpenseDialogCommand}" HorizontalAlignment="Left"/>
                     </DockPanel>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding Entries}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                        <ItemsControl ItemsSource="{Binding Entries}"
+                                      VirtualizingPanel.IsVirtualizing="True"
+                                      VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Padding="10" Margin="0,0,0,8" Background="#FCF6EF" CornerRadius="10">

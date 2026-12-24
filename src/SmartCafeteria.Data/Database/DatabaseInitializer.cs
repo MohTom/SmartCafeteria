@@ -15,6 +15,11 @@ public class DatabaseInitializer
     {
         using var conn = await _dbContext.GetConnectionAsync();
 
+        // WAL is persistent in the database header: set once during initialization
+        // rather than on every connection open. Keeps synchronous=FULL durability
+        // while allowing concurrent readers alongside a writer.
+        await conn.ExecuteAsync("PRAGMA journal_mode = WAL;");
+
         await conn.ExecuteAsync(@"
             CREATE TABLE IF NOT EXISTS Products (
                 Id TEXT PRIMARY KEY,
@@ -294,6 +299,39 @@ public class DatabaseInitializer
                 await conn.ExecuteAsync(
                     "UPDATE Users SET MustChangePassword = 1 WHERE Id = @Id", new { Id = id });
             }
+        }
+
+        await EnsurePerformanceIndexesAsync(conn);
+    }
+
+    /// <summary>Idempotent, additive index migration. Safe for legacy databases:
+    /// no tables or columns are added or removed, so schema-freeze tests remain valid.</summary>
+    private static async Task EnsurePerformanceIndexesAsync(System.Data.IDbConnection conn)
+    {
+        var indexes = new (string Name, string Sql)[]
+        {
+            ("idx_Products_Barcode", "CREATE INDEX IF NOT EXISTS idx_Products_Barcode ON Products(Barcode) WHERE Barcode <> ''"),
+            ("idx_Products_Category", "CREATE INDEX IF NOT EXISTS idx_Products_Category ON Products(Category)"),
+            ("idx_Products_NameAr", "CREATE INDEX IF NOT EXISTS idx_Products_NameAr ON Products(NameAr COLLATE NOCASE)"),
+            ("idx_Products_NameEn", "CREATE INDEX IF NOT EXISTS idx_Products_NameEn ON Products(NameEn COLLATE NOCASE)"),
+            ("idx_Products_Inventory", "CREATE INDEX IF NOT EXISTS idx_Products_Inventory ON Products(Inventory)"),
+            ("idx_ProductCustomizations_ProductId", "CREATE INDEX IF NOT EXISTS idx_ProductCustomizations_ProductId ON ProductCustomizations(ProductId)"),
+            ("idx_Orders_Timestamp", "CREATE INDEX IF NOT EXISTS idx_Orders_Timestamp ON Orders(Timestamp DESC, Id)"),
+            ("idx_Orders_Status_Timestamp", "CREATE INDEX IF NOT EXISTS idx_Orders_Status_Timestamp ON Orders(Status, Timestamp DESC, Id)"),
+            ("idx_OrderItems_OrderId", "CREATE INDEX IF NOT EXISTS idx_OrderItems_OrderId ON OrderItems(OrderId)"),
+            ("idx_OrderItems_ProductId", "CREATE INDEX IF NOT EXISTS idx_OrderItems_ProductId ON OrderItems(ProductId)"),
+            ("idx_SystemLogs_Timestamp", "CREATE INDEX IF NOT EXISTS idx_SystemLogs_Timestamp ON SystemLogs(Timestamp DESC, Id)"),
+            ("idx_AccountEntries_Date", "CREATE INDEX IF NOT EXISTS idx_AccountEntries_Date ON AccountEntries(Date DESC, Id)"),
+            ("idx_AccountEntries_Type_Date", "CREATE INDEX IF NOT EXISTS idx_AccountEntries_Type_Date ON AccountEntries(Type, Date DESC, Id)"),
+            ("idx_PurchaseOrders_Date", "CREATE INDEX IF NOT EXISTS idx_PurchaseOrders_Date ON PurchaseOrders(Date DESC, Id)"),
+            ("idx_PurchaseOrders_SupplierId_Date", "CREATE INDEX IF NOT EXISTS idx_PurchaseOrders_SupplierId_Date ON PurchaseOrders(SupplierId, Date DESC, Id)"),
+            ("idx_PurchaseOrderItems_PurchaseOrderId", "CREATE INDEX IF NOT EXISTS idx_PurchaseOrderItems_PurchaseOrderId ON PurchaseOrderItems(PurchaseOrderId)"),
+            ("idx_SupplierPayments_SupplierId_Date", "CREATE INDEX IF NOT EXISTS idx_SupplierPayments_SupplierId_Date ON SupplierPayments(SupplierId, Date DESC, Id)"),
+        };
+
+        foreach (var (_, sql) in indexes)
+        {
+            await conn.ExecuteAsync(sql);
         }
     }
 

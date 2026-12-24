@@ -58,14 +58,31 @@ public class ProductRepository : IProductService
 
     public async Task<IEnumerable<Product>> GetProductsByCategoryAsync(string category)
     {
-        using var conn = await _dbContext.GetConnectionAsync();
         if (category == "all") return await GetAllProductsAsync();
 
+        using var conn = await _dbContext.GetConnectionAsync();
         var products = (await conn.QueryAsync<Product>(
             "SELECT * FROM Products WHERE Category = @Category",
             new { Category = category })).ToList();
         await LoadCustomizationsAsync(conn, products);
         return products;
+    }
+
+    /// <summary>Exact-match indexed barcode lookup; avoids a leading-wildcard scan.</summary>
+    public async Task<Product?> GetProductByBarcodeAsync(string barcode)
+    {
+        if (string.IsNullOrWhiteSpace(barcode)) return null;
+        using var conn = await _dbContext.GetConnectionAsync();
+        var product = await conn.QueryFirstOrDefaultAsync<Product>(
+            "SELECT * FROM Products WHERE Barcode = @Barcode LIMIT 1",
+            new { Barcode = barcode.Trim() });
+        if (product != null)
+        {
+            product.CustomizationOptions = (await conn.QueryAsync<CustomizationOption>(
+                "SELECT * FROM ProductCustomizations WHERE ProductId = @ProductId",
+                new { ProductId = product.Id })).ToList();
+        }
+        return product;
     }
 
     public async Task<IEnumerable<Product>> SearchProductsAsync(string query)

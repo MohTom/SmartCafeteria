@@ -38,25 +38,15 @@ public partial class OrdersViewModel : ObservableObject
     public bool IsAdmin => _userSession.IsAdmin;
 
     private readonly SemaphoreSlim _loadGate = new(1, 1);
+    private List<Order> _cachedOrders = new();
 
     public async Task LoadOrdersAsync()
-    {
-        var orders = await _orderService.GetAllOrdersAsync();
-        FilterOrders(orders);
-    }
-
-    /// <summary>Serializes filter-driven reloads so a slow earlier load cannot
-    /// overwrite the results of a newer filter.</summary>
-    private async Task LoadOrdersSafeAsync()
     {
         await _loadGate.WaitAsync();
         try
         {
-            await LoadOrdersAsync();
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Trace.TraceWarning("Order list refresh failed: {0}", ex);
+            _cachedOrders = (await _orderService.GetAllOrdersAsync()).ToList();
+            FilterOrders(_cachedOrders);
         }
         finally
         {
@@ -64,10 +54,7 @@ public partial class OrdersViewModel : ObservableObject
         }
     }
 
-    partial void OnStatusFilterChanged(string value)
-    {
-        _ = LoadOrdersSafeAsync();
-    }
+    partial void OnStatusFilterChanged(string value) => FilterOrders(_cachedOrders);
 
     [RelayCommand]
     private void StatusFilterChanged(string filter)

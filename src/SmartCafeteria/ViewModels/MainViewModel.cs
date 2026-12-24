@@ -228,6 +228,10 @@ public partial class MainViewModel : ObservableObject
             // A newer notification owns the banner now; do not clear it.
             return;
         }
+        finally
+        {
+            cts.Dispose();
+        }
 
         if (ReferenceEquals(_notificationCts, cts))
             ShowNotification = false;

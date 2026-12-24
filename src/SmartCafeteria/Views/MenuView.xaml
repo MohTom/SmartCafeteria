@@ -62,7 +62,11 @@
             </Grid.ColumnDefinitions>
 
             <!-- Products -->
-            <ScrollViewer Grid.Column="0">
+            <DockPanel Grid.Column="0">
+                <Button DockPanel.Dock="Bottom" Content="تحميل المزيد" Margin="4,0,4,4" Padding="8,6"
+                        Command="{Binding LoadMoreProductsCommand}"
+                        Visibility="{Binding CanLoadMoreProducts, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                <ScrollViewer>
                 <ItemsControl ItemsSource="{Binding Products}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -100,7 +104,8 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </ScrollViewer>
+                </ScrollViewer>
+            </DockPanel>
 
             <!-- Cart Panel: items scroll in the middle row, totals + confirm pinned at the bottom -->
             <Border Grid.Column="1" Style="{StaticResource CardBorder}" Margin="0,0,0,0">

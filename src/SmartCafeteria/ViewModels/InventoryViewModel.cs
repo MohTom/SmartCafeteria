@@ -5,6 +5,8 @@ using SmartCafeteria.Core.Interfaces;
 using SmartCafeteria.Core.Models;
 using SmartCafeteria.Core.Enums;
 using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Threading;
 
 namespace SmartCafeteria.ViewModels;
 public partial class InventoryViewModel : ObservableObject
@@ -13,7 +15,11 @@ public partial class InventoryViewModel : ObservableObject
     private readonly ILogService _logService;
     private readonly ICategoryService _categoryService;
     private readonly ITicketConfigStore _ticketConfigStore;
+    private const int ProductPageSize = 120;
     private List<Product> _allProducts = new();
+    private List<Product> _filteredProducts = new();
+    private int _visibleProductCount;
+    private readonly DispatcherTimer? _searchDebounceTimer;
 
     [ObservableProperty] private ObservableCollection<Product> _products = new();
     [ObservableProperty] private ObservableCollection<Category> _categories = new();
@@ -50,6 +56,18 @@ public partial class InventoryViewModel : ObservableObject
         _logService = logService;
         _categoryService = categoryService;
         _ticketConfigStore = ticketConfigStore;
+        if (Application.Current != null)
+        {
+            _searchDebounceTimer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(250)
+            };
+            _searchDebounceTimer.Tick += (_, _) =>
+            {
+                _searchDebounceTimer.Stop();
+                FilterProducts();
+            };
+        }
     }
 
     public async Task LoadProductsAsync()
@@ -62,21 +80,48 @@ public partial class InventoryViewModel : ObservableObject
         FilterProducts();
     }
 
-    partial void OnSearchQueryChanged(string value) => FilterProducts();
-
-    private void FilterProducts()
+    partial void OnSearchQueryChanged(string value)
     {
-        if (string.IsNullOrWhiteSpace(SearchQuery))
+        if (_searchDebounceTimer is { } timer)
         {
-            Products = new ObservableCollection<Product>(_allProducts);
+            timer.Stop();
+            timer.Start();
         }
         else
         {
-            Products = new ObservableCollection<Product>(
-                _allProducts.Where(p =>
-                    p.NameAr.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase) ||
-                    p.NameEn.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)));
+            FilterProducts();
         }
+    }
+
+    public bool CanLoadMoreProducts => _visibleProductCount < _filteredProducts.Count;
+    public int VisibleProductCount => _visibleProductCount;
+    public int TotalFilteredProducts => _filteredProducts.Count;
+
+    private void FilterProducts()
+    {
+        _filteredProducts = string.IsNullOrWhiteSpace(SearchQuery)
+            ? _allProducts.ToList()
+            : _allProducts.Where(p =>
+                p.NameAr.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase) ||
+                p.NameEn.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)).ToList();
+        _visibleProductCount = Math.Min(ProductPageSize, _filteredProducts.Count);
+        ApplyVisibleProducts();
+    }
+
+    private void ApplyVisibleProducts()
+    {
+        Products = new ObservableCollection<Product>(_filteredProducts.Take(_visibleProductCount));
+        OnPropertyChanged(nameof(CanLoadMoreProducts));
+        OnPropertyChanged(nameof(VisibleProductCount));
+        OnPropertyChanged(nameof(TotalFilteredProducts));
+    }
+
+    [RelayCommand]
+    private void LoadMoreProducts()
+    {
+        if (!CanLoadMoreProducts) return;
+        _visibleProductCount = Math.Min(_visibleProductCount + ProductPageSize, _filteredProducts.Count);
+        ApplyVisibleProducts();
     }
 
     [RelayCommand]

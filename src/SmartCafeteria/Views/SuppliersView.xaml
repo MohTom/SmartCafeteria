@@ -132,8 +132,15 @@
 
                         <!-- Purchase orders -->
                         <TextBlock Text="أوامر الشراء" Style="{StaticResource SectionTitle}"/>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="230">
-                            <ItemsControl ItemsSource="{Binding PurchaseOrders}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="230" CanContentScroll="True">
+                            <ItemsControl ItemsSource="{Binding PurchaseOrders}"
+                                          VirtualizingPanel.IsVirtualizing="True"
+                                          VirtualizingPanel.VirtualizationMode="Recycling">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Padding="10" Margin="0,0,0,8" Background="#F8FAF9" CornerRadius="10">

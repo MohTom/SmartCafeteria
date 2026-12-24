@@ -70,27 +70,31 @@ public class SupplierRepository : ISupplierService
     public async Task<IEnumerable<PurchaseOrder>> GetAllPurchaseOrdersAsync()
     {
         using var conn = await _dbContext.GetConnectionAsync();
-        var orders = (await conn.QueryAsync<PurchaseOrder>("SELECT * FROM PurchaseOrders ORDER BY Date DESC")).ToList();
-        foreach (var order in orders)
-        {
-            order.Items = (await conn.QueryAsync<PurchaseOrderItem>(
-                "SELECT * FROM PurchaseOrderItems WHERE PurchaseOrderId = @Id",
-                new { Id = order.Id })).ToList();
-        }
-        return orders;
+        return await LoadOrdersWithItemsAsync(conn, "SELECT * FROM PurchaseOrders ORDER BY Date DESC", new { });
     }
 
     public async Task<IEnumerable<PurchaseOrder>> GetPurchaseOrdersForSupplierAsync(string supplierId)
     {
         using var conn = await _dbContext.GetConnectionAsync();
-        var orders = (await conn.QueryAsync<PurchaseOrder>(
+        return await LoadOrdersWithItemsAsync(conn,
             "SELECT * FROM PurchaseOrders WHERE SupplierId = @SupplierId ORDER BY Date DESC",
-            new { SupplierId = supplierId })).ToList();
+            new { SupplierId = supplierId });
+    }
+
+    private static async Task<List<PurchaseOrder>> LoadOrdersWithItemsAsync(
+        Microsoft.Data.Sqlite.SqliteConnection conn, string sql, object parameters)
+    {
+        var orders = (await conn.QueryAsync<PurchaseOrder>(sql, parameters)).ToList();
+        if (orders.Count == 0) return orders;
+
+        var items = await conn.QueryAsync<PurchaseOrderItem>(
+            "SELECT * FROM PurchaseOrderItems WHERE PurchaseOrderId IN @Ids",
+            new { Ids = orders.Select(o => o.Id).ToList() });
+        var byOrder = items.GroupBy(i => i.PurchaseOrderId)
+            .ToDictionary(g => g.Key, g => g.ToList());
         foreach (var order in orders)
         {
-            order.Items = (await conn.QueryAsync<PurchaseOrderItem>(
-                "SELECT * FROM PurchaseOrderItems WHERE PurchaseOrderId = @Id",
-                new { Id = order.Id })).ToList();
+            order.Items = byOrder.TryGetValue(order.Id, out var list) ? list : new List<PurchaseOrderItem>();
         }
         return orders;
     }

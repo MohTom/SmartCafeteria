@@ -7,6 +7,8 @@ using SmartCafeteria.Core.Enums;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Windows;
+using System.Windows.Threading;
 
 namespace SmartCafeteria.ViewModels;
 public partial class MenuViewModel : ObservableObject
@@ -15,7 +17,12 @@ public partial class MenuViewModel : ObservableObject
     private readonly ILogService _logService;
     private readonly ICategoryService _categoryService;
     private readonly ITicketConfigStore _ticketConfigStore;
+    private const int ProductPageSize = 120;
     private List<Product> _allProducts = new();
+    private List<Product> _filteredProducts = new();
+    private int _visibleProductCount;
+    private readonly Dictionary<string, CartItem> _cartIndex = new(StringComparer.Ordinal);
+    private readonly DispatcherTimer? _searchDebounceTimer;
 
     [ObservableProperty] private ObservableCollection<Product> _products = new();
     [ObservableProperty] private ObservableCollection<Category> _categories = new();
@@ -38,18 +45,40 @@ public partial class MenuViewModel : ObservableObject
         _categoryService = categoryService;
         _ticketConfigStore = ticketConfigStore;
 
+        if (Application.Current != null)
+        {
+            _searchDebounceTimer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(250)
+            };
+            _searchDebounceTimer.Tick += (_, _) =>
+            {
+                _searchDebounceTimer.Stop();
+                FilterProducts();
+            };
+        }
+
         Cart.CollectionChanged += OnCartCollectionChanged;
         HookCartItems();
     }
 
     private void OnCartCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+            _cartIndex.Clear();
         if (e.NewItems != null)
             foreach (CartItem item in e.NewItems)
+            {
                 item.PropertyChanged += CartItem_PropertyChanged;
+                _cartIndex[item.CartId] = item;
+            }
         if (e.OldItems != null)
             foreach (CartItem item in e.OldItems)
+            {
                 item.PropertyChanged -= CartItem_PropertyChanged;
+                if (_cartIndex.TryGetValue(item.CartId, out var indexed) && ReferenceEquals(indexed, item))
+                    _cartIndex.Remove(item.CartId);
+            }
 
         RaiseCartTotalsChanged();
     }
@@ -57,7 +86,10 @@ public partial class MenuViewModel : ObservableObject
     private void HookCartItems()
     {
         foreach (var item in Cart)
+        {
             item.PropertyChanged += CartItem_PropertyChanged;
+            _cartIndex[item.CartId] = item;
+        }
     }
 
     private void CartItem_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -86,7 +118,18 @@ public partial class MenuViewModel : ObservableObject
         FilterProducts();
     }
 
-    partial void OnSearchQueryChanged(string value) => FilterProducts();
+    partial void OnSearchQueryChanged(string value)
+    {
+        if (_searchDebounceTimer is { } timer)
+        {
+            timer.Stop();
+            timer.Start();
+        }
+        else
+        {
+            FilterProducts();
+        }
+    }
     partial void OnSelectedCategoryChanged(string value) => FilterProducts();
 
     [RelayCommand]
@@ -95,6 +138,10 @@ public partial class MenuViewModel : ObservableObject
         if (!string.IsNullOrEmpty(category))
             SelectedCategory = category;
     }
+
+    public bool CanLoadMoreProducts => _visibleProductCount < _filteredProducts.Count;
+    public int VisibleProductCount => _visibleProductCount;
+    public int TotalFilteredProducts => _filteredProducts.Count;
 
     private void FilterProducts()
     {
@@ -114,7 +161,25 @@ public partial class MenuViewModel : ObservableObject
                 (p.Barcode != null && p.Barcode.Contains(query, StringComparison.OrdinalIgnoreCase)));
         }
 
-        Products = new ObservableCollection<Product>(filtered);
+        _filteredProducts = filtered.ToList();
+        _visibleProductCount = Math.Min(ProductPageSize, _filteredProducts.Count);
+        ApplyVisibleProducts();
+    }
+
+    private void ApplyVisibleProducts()
+    {
+        Products = new ObservableCollection<Product>(_filteredProducts.Take(_visibleProductCount));
+        OnPropertyChanged(nameof(CanLoadMoreProducts));
+        OnPropertyChanged(nameof(VisibleProductCount));
+        OnPropertyChanged(nameof(TotalFilteredProducts));
+    }
+
+    [RelayCommand]
+    private void LoadMoreProducts()
+    {
+        if (!CanLoadMoreProducts) return;
+        _visibleProductCount = Math.Min(_visibleProductCount + ProductPageSize, _filteredProducts.Count);
+        ApplyVisibleProducts();
     }
 
     [RelayCommand]
@@ -131,7 +196,7 @@ public partial class MenuViewModel : ObservableObject
             Notes = string.Empty
         };
 
-        var existing = Cart.FirstOrDefault(c => c.CartId == cartItem.CartId);
+        _cartIndex.TryGetValue(cartItem.CartId, out var existing);
         if (existing != null)
         {
             existing.Quantity++;
@@ -183,7 +248,7 @@ public partial class MenuViewModel : ObservableObject
             Notes = Notes
         };
 
-        var existing = Cart.FirstOrDefault(c => c.CartId == cartItem.CartId);
+        _cartIndex.TryGetValue(cartItem.CartId, out var existing);
         if (existing != null)
         {
             existing.Quantity += Quantity;

@@ -6,9 +6,11 @@ using SmartCafeteria.Core.Interfaces;
 using SmartCafeteria.Core.Models;
 using SmartCafeteria.Printing;
 using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Threading;
 
 namespace SmartCafeteria.ViewModels;
-public partial class SettingsViewModel : ObservableObject
+public partial class SettingsViewModel : ObservableObject, IDisposable
 {
     private readonly ISettingsService _settingsService;
     private readonly ILogService _logService;
@@ -20,6 +22,8 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IRemoteAccessCoordinator _remoteAccess;
 
     private readonly SemaphoreSlim _persistGate = new(1, 1);
+    private readonly DispatcherTimer? _fontSizeSaveTimer;
+    private readonly DispatcherTimer? _lineSpacingSaveTimer;
 
     private async Task PersistSerializedAsync(Func<Task> persist)
     {
@@ -104,6 +108,13 @@ public partial class SettingsViewModel : ObservableObject
         _currentUser = currentUser;
         _activation = activation;
         _remoteAccess = remoteAccess;
+        if (Application.Current != null)
+        {
+            _fontSizeSaveTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(200) };
+            _fontSizeSaveTimer.Tick += (_, _) => { _fontSizeSaveTimer.Stop(); PersistTicketFontSize(); };
+            _lineSpacingSaveTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(200) };
+            _lineSpacingSaveTimer.Tick += (_, _) => { _lineSpacingSaveTimer.Stop(); PersistTicketLineSpacing(); };
+        }
         _remoteAccess.StatusChanged += OnRemoteStatusChanged;
         ApplyRemoteStatus(_remoteAccess.Status);
         LoadPrinters();
@@ -326,24 +337,34 @@ public partial class SettingsViewModel : ObservableObject
         var clamped = TicketPrintConfig.ClampFontSize(value);
         if (clamped != value)
         {
-            // The slider can only produce supported sizes; reflect the clamped
-            // value back so the view never shows a size that was not stored.
             ApplyTicketFontSizeWithoutPersisting(clamped);
         }
 
+        StatusMessage = $"تم ضبط حجم خط الإيصال: {clamped}";
+        if (_fontSizeSaveTimer is { } timer)
+        {
+            timer.Stop();
+            timer.Start();
+        }
+        else
+        {
+            PersistTicketFontSize();
+        }
+    }
+
+    private void PersistTicketFontSize()
+    {
         try
         {
             var config = _ticketConfigStore.Load();
-            config.TicketFontSize = clamped;
+            config.TicketFontSize = TicketPrintConfig.ClampFontSize(TicketFontSize);
             _ticketConfigStore.Save(config);
-            _lastKnownGoodTicketFontSize = clamped;
-            StatusMessage = $"تم ضبط حجم خط الإيصال: {clamped}";
+            _lastKnownGoodTicketFontSize = config.TicketFontSize;
         }
         catch (Exception ex)
         {
             System.Diagnostics.Trace.TraceWarning(ex.ToString());
             StatusMessage = $"تعذر حفظ حجم الخط";
-            // Put the slider back on the value that is actually stored.
             ApplyTicketFontSizeWithoutPersisting(_lastKnownGoodTicketFontSize);
         }
     }
@@ -392,26 +413,43 @@ public partial class SettingsViewModel : ObservableObject
         var clamped = TicketPrintConfig.ClampLineSpacing(value);
         if (clamped != value)
         {
-            // The slider can only produce supported values; reflect the clamped
-            // value back so the view never shows a spacing that was not stored.
             ApplyTicketLineSpacingWithoutPersisting(clamped);
         }
 
+        StatusMessage = $"تم ضبط تباعد أسطر الإيصال: {clamped}%";
+        if (_lineSpacingSaveTimer is { } timer)
+        {
+            timer.Stop();
+            timer.Start();
+        }
+        else
+        {
+            PersistTicketLineSpacing();
+        }
+    }
+
+    private void PersistTicketLineSpacing()
+    {
         try
         {
             var config = _ticketConfigStore.Load();
-            config.TicketLineSpacing = clamped;
+            config.TicketLineSpacing = TicketPrintConfig.ClampLineSpacing(TicketLineSpacing);
             _ticketConfigStore.Save(config);
-            _lastKnownGoodTicketLineSpacing = clamped;
-            StatusMessage = $"تم ضبط تباعد أسطر الإيصال: {clamped}%";
+            _lastKnownGoodTicketLineSpacing = config.TicketLineSpacing;
         }
         catch (Exception ex)
         {
             System.Diagnostics.Trace.TraceWarning(ex.ToString());
             StatusMessage = $"تعذر حفظ تباعد الأسطر";
-            // Put the slider back on the value that is actually stored.
             ApplyTicketLineSpacingWithoutPersisting(_lastKnownGoodTicketLineSpacing);
         }
+    }
+
+    public void Dispose()
+    {
+        _fontSizeSaveTimer?.Stop();
+        _lineSpacingSaveTimer?.Stop();
+        _remoteAccess.StatusChanged -= OnRemoteStatusChanged;
     }
 
     private async Task RefreshCategoriesAsync()

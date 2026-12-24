@@ -27,7 +27,11 @@
 
         <!-- Products Grid -->
         <Grid Grid.Row="2">
-            <ScrollViewer>
+            <DockPanel>
+                <Button DockPanel.Dock="Bottom" Content="تحميل المزيد" Margin="6,0,6,4" Padding="8,6"
+                        Command="{Binding LoadMoreProductsCommand}"
+                        Visibility="{Binding CanLoadMoreProducts, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                <ScrollViewer>
                 <ItemsControl ItemsSource="{Binding Products}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -71,7 +75,8 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </ScrollViewer>
+                </ScrollViewer>
+            </DockPanel>
 
             <!-- Add/Edit Form Overlay -->
             <Border Background="#80000000" Visibility="{Binding IsAdding, Converter={StaticResource BoolToVisibilityConverter}}">

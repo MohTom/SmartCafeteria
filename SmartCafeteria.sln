@@ -47,6 +47,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Cloud", "Cloud", "{5AD83CEA
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cafeteria.Contracts", "Mobile Application Cloud-Based Remote Management\CafeteriaRemotePlatform\Cloud\Cafeteria.Contracts\Cafeteria.Contracts.csproj", "{0AB447E2-BDC1-4C01-A73A-6D46534DB024}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmartCafeteria.Perf.Tests", "tests\SmartCafeteria.Perf.Tests\SmartCafeteria.Perf.Tests.csproj", "{89E3AA7A-8249-44E7-AA29-FB6109643507}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -237,6 +239,18 @@ Global
 		{0AB447E2-BDC1-4C01-A73A-6D46534DB024}.Release|x64.Build.0 = Release|Any CPU
 		{0AB447E2-BDC1-4C01-A73A-6D46534DB024}.Release|x86.ActiveCfg = Release|Any CPU
 		{0AB447E2-BDC1-4C01-A73A-6D46534DB024}.Release|x86.Build.0 = Release|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Debug|x64.Build.0 = Debug|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Debug|x86.Build.0 = Debug|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Release|Any CPU.Build.0 = Release|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Release|x64.ActiveCfg = Release|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Release|x64.Build.0 = Release|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Release|x86.ActiveCfg = Release|Any CPU
+		{89E3AA7A-8249-44E7-AA29-FB6109643507}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -251,6 +265,7 @@ Global
 		{B4CD28AF-4411-4A71-9EC0-98E37A8533F6} = {C257E3A6-CA79-03E1-1F09-9F8670E51697}
 		{5AD83CEA-52D6-95C0-7C28-777BD5EC02A3} = {1596296A-79C4-1565-6105-784A184A0673}
 		{0AB447E2-BDC1-4C01-A73A-6D46534DB024} = {5AD83CEA-52D6-95C0-7C28-777BD5EC02A3}
+		{89E3AA7A-8249-44E7-AA29-FB6109643507} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {B1C2D3E4-0000-4A5B-9C1D-2E3F40516172}
