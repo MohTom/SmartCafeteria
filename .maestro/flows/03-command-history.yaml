@@ -28,6 +28,11 @@ tags:
     timeout: 120000
 - tapOn: "Settings"
 - assertVisible: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "settings.openHistory"
+    direction: DOWN
+    timeout: 30000
 - tapOn:
     id: "settings.openHistory"
 - extendedWaitUntil:
