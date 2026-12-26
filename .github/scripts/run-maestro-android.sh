@@ -38,9 +38,14 @@ if ! curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null 2>&1; then
   curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null
 fi
 
+DEBUG_APK="$MOBILE_DIR/android/app/build/outputs/apk/debug/app-debug.apk"
+if [[ ! -f "$DEBUG_APK" ]]; then
+  DEBUG_APK="$MOBILE_DIR/artifacts/android/app-debug.apk"
+fi
+
 adb -s "$ADB_SERIAL" reverse --remove-all || true
 adb -s "$ADB_SERIAL" reverse "tcp:${API_PORT}" "tcp:${API_PORT}"
-adb -s "$ADB_SERIAL" install -r "$MOBILE_DIR/artifacts/android/app-debug.apk"
+adb -s "$ADB_SERIAL" install -r "$DEBUG_APK"
 
 maestro test .maestro/flows \
   --env "API_BASE_URL=http://127.0.0.1:${API_PORT}" \
