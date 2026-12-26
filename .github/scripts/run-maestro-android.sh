@@ -1,7 +1,7 @@
 ﻿#!/usr/bin/env bash
 set -euo pipefail
 
-API_PORT="${API_PORT:-5299}"
+API_PORT="${API_PORT:-5080}"
 API_DIR="${API_DIR:-Mobile Application Cloud-Based Remote Management/CafeteriaRemotePlatform/Cloud/Cafeteria.Api}"
 MOBILE_DIR="${MOBILE_DIR:-Mobile Application Cloud-Based Remote Management/CafeteriaRemotePlatform/Mobile/CafeteriaManager}"
 ARTIFACTS_DIR="${ARTIFACTS_DIR:-maestro-results}"
@@ -18,23 +18,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
-export ASPNETCORE_URLS="http://127.0.0.1:${API_PORT}"
-export Api__BaseUrl="$ASPNETCORE_URLS"
-export Jwt__UserSigningKey="${Jwt__UserSigningKey:-ci-only-smart-cafeteria-user-signing-key-min-32-bytes}"
-export Jwt__InstallationSigningKey="${Jwt__InstallationSigningKey:-ci-only-smart-cafeteria-install-signing-key-min-32}"
-export ConnectionStrings__Default="${ConnectionStrings__Default:-Host=localhost;Port=5432;Database=cafeteria_ci;Username=postgres;Password=postgres}"
+if ! curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null 2>&1; then
+  export ASPNETCORE_URLS="http://127.0.0.1:${API_PORT}"
+  export Api__BaseUrl="$ASPNETCORE_URLS"
+  export Jwt__UserSigningKey="${Jwt__UserSigningKey:-ci-only-smart-cafeteria-user-signing-key-min-32-bytes}"
+  export Jwt__InstallationSigningKey="${Jwt__InstallationSigningKey:-ci-only-smart-cafeteria-install-signing-key-min-32}"
+  export ConnectionStrings__Default="${ConnectionStrings__Default:-Host=localhost;Port=5432;Database=cafeteria_ci;Username=postgres;Password=postgres}"
 
-dotnet run --no-build --project "$API_DIR/Cafeteria.Api.csproj" --no-launch-profile > "$ARTIFACTS_DIR/api.log" 2>&1 &
-API_PID=$!
+  dotnet run --no-build --configuration Release --project "$API_DIR/Cafeteria.Api.csproj" --no-launch-profile > "$ARTIFACTS_DIR/api.log" 2>&1 &
+  API_PID=$!
 
-for _ in $(seq 1 60); do
-  if curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null; then
-    break
-  fi
-  sleep 2
-done
+  for _ in $(seq 1 60); do
+    if curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null; then
+      break
+    fi
+    sleep 2
+  done
 
-curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null
+  curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null
+fi
 
 adb -s "$ADB_SERIAL" reverse --remove-all || true
 adb -s "$ADB_SERIAL" reverse "tcp:${API_PORT}" "tcp:${API_PORT}"
