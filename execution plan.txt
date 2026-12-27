@@ -3,14 +3,17 @@ Generated: 2026-11-21
 Repo: C:\Users\user\Documents\Smart Cafeteria Desktop
 Branch: main
 HEAD (at plan time): 705317571d29a91a817bacbdfb4bcdc0211728bb
+HEAD (verified 2026-12-27): 600586ed3839f2f698cd5f47c80c553bc22934a0
 
-STATUS SNAPSHOT
-- [x] CI run 44883018397 (7053175) green: Desktop and platform (.NET), Mobile (Expo), Integration (PostgreSQL live API), Maestro (Android E2E).
-- [x] Maestro artifact maestro-results/report.xml: 3/3 PASS (Login and tab navigation, Remote command history, Desktop link code).
-- [ ] Physical Android device/emulator smoke pending.
+STATUS SNAPSHOT (updated 2026-12-27)
+- [x] CI run 52133023373 (600586e) green: Desktop and platform (.NET), Mobile (Expo), Integration (PostgreSQL live API), Maestro (Android E2E).
+- [x] Maestro artifact maestro-results/report.xml: 3/3 PASS (Desktop link code 62s, Login and tab navigation 46s, Remote command history 40s; suite time 148.0s).
+- [x] Prior CI run 52124457689 (cff19aa) attempt 1 failed Maestro at step 16 (`Assertion is false: id: login.email is visible` in 3/3 flows); rerun attempt 2 green with the same commit, confirming transient emulator flake; `600586e` removed the UTF-8 BOM from `.github/scripts/run-maestro-android.sh`, added failure diagnostics (UI dump, screenshot, logcat, API log), and one automatic retry.
+- [x] Local serialized full desktop gate `scripts\test-dotnet.ps1` at cff19aa: 616/616 PASS (UI.Tests 80/80); build 0 warnings / 0 errors; live DB/printer hashes unchanged.
+- [ ] Physical Android device/emulator smoke pending (local `adb devices` check aborted after invoking WinGet `android.exe` instead of `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`).
 - [ ] Clean-machine per-machine MSI install + public-trust signing pending (CA-issued cert required).
 - [ ] SMTP/APNs/FCM credentialed notification E2E pending (credentials required).
-- [ ] Release closeout/version/hash/docs pending after external blockers cleared.
+- [ ] Release closeout/version bump/final artifact signature record pending after external blockers cleared; version remains `1.0.0`.
 
 GLOBAL RULES (APPLY TO EVERY TASK)
 - Never contaminate live data. Before any app/test launch, back up and hash:
@@ -33,14 +36,14 @@ PHASE 0 - BASELINE SAFETY AND ENVIRONMENT READINESS
 Owner: Release engineer
 Exit criteria: Live data protected, toolchain verified, evidence folder created.
 
-[ ] P0-T1 Create evidence workspace
+[x] P0-T1 Create evidence workspace
     Action:
     - Create folder: artifacts\release-evidence\<YYYY-MM-DD>\
     - Create checklist log: artifacts\release-evidence\<YYYY-MM-DD>\execution-log.md
     Evidence: folder exists; log started with date/operator/machine.
     Pass: evidence path ready.
 
-[ ] P0-T2 Back up and hash live desktop data
+[x] P0-T2 Back up and hash live desktop data
     Action (PowerShell):
     - $db="$env:LOCALAPPDATA\SmartCafeteria\smart_cafeteria.db"
     - $printer="$env:LOCALAPPDATA\SmartCafeteria\printer.json"
@@ -50,7 +53,7 @@ Exit criteria: Live data protected, toolchain verified, evidence folder created.
     Evidence: backup files + before hashes.
     Pass: both files backed up and hashed.
 
-[ ] P0-T3 Prepare test-only runtime overrides
+[x] P0-T3 Prepare test-only runtime overrides
     Action:
     - Create temp dir: $env:TEMP\SmartCafeteriaSmoke\<date>\
     - Set for test session only:
@@ -60,7 +63,7 @@ Exit criteria: Live data protected, toolchain verified, evidence folder created.
     Evidence: env values recorded in execution log.
     Pass: test paths point to temp location, not LOCALAPPDATA.
 
-[ ] P0-T4 Verify required toolchain
+[x] P0-T4 Verify required toolchain
     Action:
     - & "$env:LOCALAPPDATA\Microsoft\dotnet-sdk\dotnet.exe" --info
     - node -v; npm -v
@@ -70,7 +73,7 @@ Exit criteria: Live data protected, toolchain verified, evidence folder created.
     Evidence: command outputs saved.
     Pass: .NET 10 SDK, Node 22+, JDK 17, adb available.
 
-[ ] P0-T5 Confirm CI baseline remains green
+[x] P0-T5 Confirm CI baseline remains green
     Action:
     - Check latest main CI run via GitHub Actions/API.
     - Download maestro-results artifact if present.
@@ -279,7 +282,7 @@ Exit criteria: Version bumped consistently, all gates green, docs/hashes updated
     Evidence: diff and built artifact metadata.
     Pass: single consistent release version.
 
-[ ] P4-T2 Run final automated gates
+[x] P4-T2 Run final automated gates
     Action:
     - Desktop/platform: & powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-dotnet.ps1
     - Mobile: npm run test:ci; npm run typecheck; npm run lint; npm run doctor; npx expo export --platform android

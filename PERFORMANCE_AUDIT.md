@@ -89,7 +89,18 @@ Legend: [ ] pending · [~] in progress · [x] verified complete
 ### Phase 7 — Verification & final report
 - [x] Before/after benchmarks on isolated datasets (`PERFORMANCE_BENCHMARKS.md`)
 - [x] Full regression: `scripts\test-dotnet.ps1` green — Core 54, Services 260, Data 96, UI 80/80, ViewModels 27, Licensing 26, Perf 3, RemoteAccess 22, Cloud 48
-- [ ] Final production-readiness report after launch gates
+- [x] Final production-readiness report after launch gates (§7)
+
+## 7. Final Production-Readiness Report (2026-12-27)
+- **Verdict: CONDITIONAL GO for controlled/internal release; NO-GO for public distribution** until the external blockers below are cleared.
+- **Verified HEAD:** `600586ed3839f2f698cd5f47c80c553bc22934a0`; CI run `52133023373` all 4 jobs green (Desktop and platform (.NET), Mobile (Expo), Integration (PostgreSQL live API), Maestro Android E2E); `maestro-results/report.xml` 3/3 PASS (`148.0s`).
+- **Prior CI flake resolved:** run `52124457689` (`cff19aa`) attempt 1 failed Maestro at step 16 on `id: login.email is visible` for all 3 flows; attempt 2 on the same commit passed 3/3, confirming transient emulator cold-start flake. `600586e` removed the UTF-8 BOM from `.github/scripts/run-maestro-android.sh`, restored failure diagnostics (UI dump, screenshot, logcat, API log), and added one automatic retry.
+- **Performance outcome:** `Data.Tests` `4m52s -> 2m07s` (-56%), `Services.Tests` `47s -> 21s` (-55%); 17 additive idempotent indexes, WAL + PRAGMAs (`synchronous=FULL` preserved), N+1 elimination, SQL aggregates, connection-leak fix, virtualization/bounded paging, search debounce, O(1) cart, bounded shutdown; zero schema drift, zero new NuGet packages, zero business-rule/RTL/printing changes, 0 warnings.
+- **Deferred by design:** DB-9 `AnalyticsService` single consistent snapshot (2 indexed order queries + indexed path; full SQL rewrite deferred to preserve report parity/schema freeze); reference-table caching (tiny tables already in SQLite page cache).
+- **Local desktop gate:** build `0 warning(s), 0 error(s)`; `scripts\test-dotnet.ps1` full serialized gate `616/616 PASS` including `SmartCafeteria.UI.Tests` `80/80`. Residual local-only FlaUI UIA tree-pruning flakes (4/80 on one rerun) are excluded from CI; root cause documented in `PROGRESS.md` 2026-12-27 addendum.
+- **Live data integrity:** `%LOCALAPPDATA%\SmartCafeteria\smart_cafeteria.db` SHA256 `7DCA1AA94A5B21D40D24EF2A24C6F1A201C45A348C24607034AF7F0EADD2CF76` (184,320 bytes), `printer.json` SHA256 `0674F64339A3405556B23AC8BE8324A118DF7CAA53844E4E226B4BA8D7CB0B22` (93 bytes), unchanged before/after all local verification; `0` `SmartCafeteria.exe` processes remaining.
+- **Security/review closure:** CRITICAL/HIGH items from `reviewReport.md` addressed with evidence in `artifacts\release-evidence\2026-12-26\execution-log.md` (generated first-run admin password + `MustChangePassword`, repository/admin guards, PBKDF2 v2 `600_000` + lockout/audit, public-column user projection, atomic `OrderCounters`, Win32 checks/free, PDF off-UI-thread, zero `catch {}` in `src`, LIKE escaping, single `LicenseType.Community`). `reviewReport.md` remains a historical BLOCK record.
+- **External blockers:** CA-issued OV/EV code-signing certificate (self-signed thumbprint `A9FC9D49203637ED8492468475EA989F84C6575C` cannot establish public trust/SmartScreen); clean Windows VM Part 10 per-machine MSI install; SMTP/APNs/FCM credentialed notification E2E; production cloud host/DB/secrets/CORS/TLS/backup/monitoring; iOS push/device/macOS signing; local physical Android/emulator smoke; version bump from `1.0.0` before public release; npm audit residual transitive dev-tooling advisories accepted (no non-breaking fix).
 
 ## 6. Safety Rules
 - All work uses `SMART_CAFETERIA_DB_PATH` isolated databases; never touch `%LOCALAPPDATA%\SmartCafeteria\smart_cafeteria.db`.
