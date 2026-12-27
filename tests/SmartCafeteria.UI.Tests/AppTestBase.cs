@@ -7,7 +7,7 @@ using Xunit;
 namespace SmartCafeteria.UI.Tests;
 
 /// <summary>
-/// Base class that launches the app, logs in with the default admin account,
+/// Base class that launches the app, logs in with the test-seeded admin account,
 /// and exposes the resulting MainWindow for feature tests.
 /// </summary>
 public abstract class AppTestBase : IDisposable
@@ -29,12 +29,20 @@ public abstract class AppTestBase : IDisposable
         ExePath = exes[0];
 
         TestData = UiTestDatabase.Create();
-        prepare?.Invoke(TestData);
+        try
+        {
+            prepare?.Invoke(TestData);
 
-        Automation = new UIA3Automation();
-        App = TestAppProcessGuard.Instance.Launch(ExePath);
-        MainWindow = LoginAndGetMainWindow(loginUsername, loginPassword);
-        Assert.NotNull(MainWindow);
+            Automation = new UIA3Automation();
+            App = TestAppProcessGuard.Instance.Launch(ExePath);
+            MainWindow = LoginAndGetMainWindow(loginUsername, loginPassword);
+            Assert.NotNull(MainWindow);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     public void Dispose()
@@ -44,32 +52,50 @@ public abstract class AppTestBase : IDisposable
         TestData?.Dispose();
     }
 
+    internal static Window WaitForLoginWindow(Application app, UIA3Automation automation, int timeoutMs = 30000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        Window? readyWindow = null;
+        while (DateTime.UtcNow < deadline)
+        {
+            try
+            {
+                var candidate = app.GetMainWindow(automation, TimeSpan.FromSeconds(2));
+                if (candidate?.FindFirstDescendant(x => x.ByAutomationId("PasswordInput")) != null)
+                {
+                    readyWindow = candidate;
+                    break;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("Waiting for login window: {0}", ex.Message);
+            }
+            System.Threading.Thread.Sleep(250);
+        }
+        Assert.NotNull(readyWindow);
+        return readyWindow!;
+    }
+
     protected Window LoginAndGetMainWindow(string username, string password)
     {
         Window? mainWindow = null;
         for (var attempt = 0; attempt < 2 && mainWindow == null; attempt++)
         {
-            var loginWindow = App.GetMainWindow(Automation, TimeSpan.FromSeconds(30));
-            Assert.NotNull(loginWindow);
+            var loginWindow = WaitForLoginWindow(App, Automation);
+            AutomationElement? passwordBox = loginWindow.FindFirstDescendant(x => x.ByAutomationId("PasswordInput"));
+            Assert.NotNull(passwordBox);
 
             AutomationElement? usernameBox = null;
             for (var i = 0; i < 40 && usernameBox is null; i++)
             {
                 try { usernameBox = loginWindow.FindFirstDescendant(x => x.ByControlType(FlaUI.Core.Definitions.ControlType.Edit)); }
-                catch { }
+                catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Waiting for username field: {0}", ex.Message); }
                 if (usernameBox is null) System.Threading.Thread.Sleep(250);
             }
             Assert.NotNull(usernameBox);
             usernameBox!.AsTextBox().Enter(username);
 
-            AutomationElement? passwordBox = null;
-            for (var i = 0; i < 40 && passwordBox is null; i++)
-            {
-                try { passwordBox = loginWindow.FindFirstDescendant(x => x.ByAutomationId("PasswordInput")); }
-                catch { }
-                if (passwordBox is null) System.Threading.Thread.Sleep(250);
-            }
-            Assert.NotNull(passwordBox);
             passwordBox!.AsTextBox().Enter(password);
 
             System.Threading.Thread.Sleep(250);

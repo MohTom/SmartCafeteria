@@ -78,7 +78,7 @@ public class InventoryTests : AppTestBase
     public void Inventory_Search_FiltersOutAllProducts()
     {
         NavigateTo("المخزون");
-        Assert.True(CountButtons("تعديل") > 0, "Expected inventory products before search");
+        Assert.True(WaitForEditButtons(), "Expected inventory products before search");
 
         var searchBox = MainWindow.FindAllDescendants(
             x => x.ByControlType(FlaUI.Core.Definitions.ControlType.Edit))[0];
@@ -138,13 +138,25 @@ public class InventoryTests : AppTestBase
         }
     }
 
+    private bool WaitForEditButtons()
+    {
+        for (var i = 0; i < 24 && CountButtons("تعديل") == 0; i++)
+            System.Threading.Thread.Sleep(250);
+        return CountButtons("تعديل") > 0;
+    }
+
     private AutomationElement? FindFirstButtonByName(string name)
     {
-        try
+        for (var i = 0; i < 24; i++)
         {
-            return MainWindow.FindFirstDescendant(x => x.ByName(name));
+            try
+            {
+                var found = MainWindow.FindFirstDescendant(x => x.ByName(name));
+                if (found != null) return found;
+            }
+            catch { }
+            System.Threading.Thread.Sleep(250);
         }
-        catch { }
         return null;
     }
 }

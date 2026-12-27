@@ -43,10 +43,9 @@ public class UiSmokeTests : IDisposable
         var automation = new UIA3Automation();
         try
         {
-            var window = app.GetMainWindow(automation, TimeSpan.FromSeconds(20));
+            var window = AppTestBase.WaitForLoginWindow(app, automation);
             Assert.NotNull(window);
 
-            // A login window should show a password field
             var passwordInput = window.FindFirstDescendant(x => x.ByAutomationId("PasswordInput"));
             Assert.NotNull(passwordInput);
         }

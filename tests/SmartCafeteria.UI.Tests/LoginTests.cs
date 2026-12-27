@@ -38,7 +38,7 @@ public class LoginTests : IDisposable
     public void Login_ShowsLoginWindow()
     {
         Launch();
-        var login = _app!.GetMainWindow(_automation!, TimeSpan.FromSeconds(30));
+        var login = AppTestBase.WaitForLoginWindow(_app!, _automation!);
         Assert.NotNull(login);
 
         // Login window has username field, password field, and login button
@@ -54,7 +54,7 @@ public class LoginTests : IDisposable
     public void Login_ShowsDeveloperCredits()
     {
         Launch();
-        var login = _app!.GetMainWindow(_automation!, TimeSpan.FromSeconds(30));
+        var login = AppTestBase.WaitForLoginWindow(_app!, _automation!);
         Assert.NotNull(login);
 
         Assert.NotNull(login.FindFirstDescendant(x => x.ByName("تم التصميم بواسطة محمد إبراهيم التوم")));
@@ -66,7 +66,7 @@ public class LoginTests : IDisposable
     public void Login_DeveloperPanelAddsNoInputs()
     {
         Launch();
-        var login = _app!.GetMainWindow(_automation!, TimeSpan.FromSeconds(30));
+        var login = AppTestBase.WaitForLoginWindow(_app!, _automation!);
         Assert.NotNull(login);
 
         var edits = login.FindAllDescendants(x => x.ByControlType(FlaUI.Core.Definitions.ControlType.Edit));
@@ -79,7 +79,7 @@ public class LoginTests : IDisposable
     public void Login_EmptyCredentials_ShowsValidationError()
     {
         Launch();
-        var login = _app!.GetMainWindow(_automation!, TimeSpan.FromSeconds(30));
+        var login = AppTestBase.WaitForLoginWindow(_app!, _automation!);
         Assert.NotNull(login);
 
         login.FindFirstDescendant(x => x.ByName("دخول"))!.Click();
@@ -96,7 +96,7 @@ public class LoginTests : IDisposable
             SmartCafeteria.Core.Enums.UserRole.Cashier, isActive: false);
 
         Launch();
-        var login = _app!.GetMainWindow(_automation!, TimeSpan.FromSeconds(30));
+        var login = AppTestBase.WaitForLoginWindow(_app!, _automation!);
         Assert.NotNull(login);
 
         var edit = login.FindFirstDescendant(x => x.ByControlType(FlaUI.Core.Definitions.ControlType.Edit));
@@ -113,7 +113,7 @@ public class LoginTests : IDisposable
     public void Login_WrongPassword_ShowsError_NoMainWindow()
     {
         Launch();
-        var login = _app!.GetMainWindow(_automation!, TimeSpan.FromSeconds(30));
+        var login = AppTestBase.WaitForLoginWindow(_app!, _automation!);
         Assert.NotNull(login);
 
         var edit = login.FindFirstDescendant(x => x.ByControlType(FlaUI.Core.Definitions.ControlType.Edit));
