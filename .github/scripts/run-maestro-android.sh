@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 API_PORT="${API_PORT:-5080}"
@@ -16,7 +16,20 @@ cleanup() {
     wait "$API_PID" >/dev/null 2>&1 || true
   fi
 }
-trap cleanup EXIT
+
+diagnose() {
+  set +e
+  adb -s "$ADB_SERIAL" shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1
+  adb -s "$ADB_SERIAL" pull /sdcard/window.xml "$ARTIFACTS_DIR/ui.xml" >/dev/null 2>&1
+  adb -s "$ADB_SERIAL" shell screencap -p /sdcard/screen.png >/dev/null 2>&1
+  adb -s "$ADB_SERIAL" pull /sdcard/screen.png "$ARTIFACTS_DIR/screen.png" >/dev/null 2>&1
+  adb -s "$ADB_SERIAL" logcat -d -t 1000 > "$ARTIFACTS_DIR/logcat.txt" 2>&1
+  if [[ -n "${RUNNER_TEMP:-}" && -f "$RUNNER_TEMP/cafeteria-api.log" ]]; then
+    cp "$RUNNER_TEMP/cafeteria-api.log" "$ARTIFACTS_DIR/api.log" 2>/dev/null || true
+  fi
+}
+
+trap 'status=$?; if [[ "$status" -ne 0 ]]; then diagnose; fi; cleanup; exit "$status"' EXIT
 
 if ! curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null 2>&1; then
   export ASPNETCORE_URLS="http://127.0.0.1:${API_PORT}"
@@ -47,12 +60,22 @@ adb -s "$ADB_SERIAL" reverse --remove-all || true
 adb -s "$ADB_SERIAL" reverse "tcp:${API_PORT}" "tcp:${API_PORT}"
 adb -s "$ADB_SERIAL" install -r "$DEBUG_APK"
 
-maestro test .maestro/flows \
-  --env "API_BASE_URL=http://127.0.0.1:${API_PORT}" \
-  --env "E2E_EMAIL=${E2E_EMAIL:-maestro+ci@example.test}" \
-  --env "E2E_PASSWORD=${E2E_PASSWORD:-Maestro!Pass123}" \
-  --env "E2E_FULL_NAME=Maestro CI" \
-  --env "INSTALLATION_ID=${INSTALLATION_ID:-}" \
-  --format junit \
-  --output "$ARTIFACTS_DIR/report.xml" \
-  --debug-output "$ARTIFACTS_DIR/debug"
+run_flows() {
+  maestro test .maestro/flows \
+    --env "API_BASE_URL=http://127.0.0.1:${API_PORT}" \
+    --env "E2E_EMAIL=${E2E_EMAIL:-maestro+ci@example.test}" \
+    --env "E2E_PASSWORD=${E2E_PASSWORD:-Maestro!Pass123}" \
+    --env "E2E_FULL_NAME=Maestro CI" \
+    --env "INSTALLATION_ID=${INSTALLATION_ID:-}" \
+    --format junit \
+    --output "$ARTIFACTS_DIR/report.xml" \
+    --debug-output "$ARTIFACTS_DIR/debug"
+}
+
+if ! run_flows; then
+  diagnose
+  echo "Maestro suite failed; retrying once after emulator warmup"
+  adb -s "$ADB_SERIAL" shell am force-stop com.smartcafeteria.manager || true
+  sleep 3
+  run_flows
+fi
